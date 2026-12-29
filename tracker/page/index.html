@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>에타 추적</title>
-<meta name="claude:search" content="테일즈위버 에타 랭킹에서 고른 캐릭터들의 에타 레벨과 경험의 정수를 날짜별로 보여 주는 추적 페이지. 기존 명단과 공지에서 찾은 명단으로 나뉜다. 달력에서 날짜를 골라 그날의 목록을 보고, 목록 제목을 눌러 정렬하고, 한 명을 눌러 레벨과 하루 획득 정수 그래프를 본다. 확인된 닉네임 변경은 이전 아이디의 기록과 이어서 보인다. 어두운 남색 화면의 순위표 모양.">
+<meta name="claude:search" content="테일즈위버 에타 랭킹에서 고른 캐릭터들의 에타 레벨과 경험의 정수를 날짜별로 보여 주는 추적 페이지. 전체, 기존 명단, 공지 명단으로 골라 본다. 달력에서 날짜를 골라 그날의 목록을 보고, 목록 제목을 눌러 정렬하고, 한 명을 눌러 레벨과 하루 획득 정수 그래프를 본다. 확인된 닉네임 변경은 이전 아이디의 기록과 이어서 보인다. 어두운 남색 화면의 순위표 모양.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&family=Jua&display=swap">
 <style>
 :root{color-scheme:dark;--bg:#0b1023;--card:#161c30;--line:#2a3452;--ink:#eaeefa;--dim:#a3aecb;--blue:#4a8cf0;--gold:#c98a1e;--pick:#1f63d6;--red:#ff8b8b}
@@ -63,19 +63,19 @@ button{cursor:pointer}
 button:disabled{opacity:.45;cursor:default}
 .days button:disabled{opacity:1}
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
-#list{background:var(--card);border:1px solid var(--line);border-radius:18px;border-collapse:separate;border-spacing:0;overflow:hidden}
+#tbl{background:var(--card);border:1px solid var(--line);border-radius:18px;border-collapse:separate;border-spacing:0;overflow:hidden}
 th{font-weight:500;font-size:14px;color:var(--dim);text-align:right;padding:12px 14px;white-space:nowrap}
-#list th button{background:none;border:0;border-radius:8px;padding:0;color:inherit;font-size:14px;white-space:nowrap}
-#list th button::after{content:"↕";margin-left:4px;opacity:.5}
-#list [aria-sort=ascending] button::after{content:"▲";opacity:1}
-#list [aria-sort=descending] button::after{content:"▼";opacity:1}
-#list [aria-sort] button{color:var(--ink);font-weight:700}
-#list th:has(button){padding-block:2px}
+#tbl th button{background:none;border:0;border-radius:8px;padding:0;color:inherit;font-size:14px;white-space:nowrap}
+#tbl th button::after{content:"↕";margin-left:4px;opacity:.5}
+#tbl [aria-sort=ascending] button::after{content:"▲";opacity:1}
+#tbl [aria-sort=descending] button::after{content:"▼";opacity:1}
+#tbl [aria-sort] button{color:var(--ink);font-weight:700}
+#tbl th:has(button){padding-block:2px}
 td{padding:9px 14px;text-align:right;border-top:1px solid var(--line)}
-#list th:nth-child(2),#list td:nth-child(2),#list th:nth-child(3),#list td:nth-child(3){text-align:left}
-#list tbody tr{cursor:pointer}
-#list tbody tr:hover{background:#1e2743}
-#list tr.none{cursor:default;color:var(--dim)}
+#tbl th:nth-child(2),#tbl td:nth-child(2),#tbl th:nth-child(3),#tbl td:nth-child(3){text-align:left}
+#tbl tbody tr{cursor:pointer}
+#tbl tbody tr:hover{background:#1e2743}
+#tbl tr.none{cursor:default;color:var(--dim)}
 .id{background:none;border:0;padding:0;min-height:0;font-weight:700;font-size:17px;text-align:left;overflow-wrap:anywhere}
 .sub{display:block;color:var(--dim);font-size:14px;overflow-wrap:anywhere}
 .lv{font-weight:700;font-size:17px}
@@ -109,23 +109,23 @@ footer ul{padding-left:18px;margin-block:0;display:grid;gap:6px}
 footer li{max-width:86ch}
 a{color:#a9c8ff}
 @media(max-width:1080px){.cols{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:1240px){.sp,#list th:last-child{display:none}}
+@media(max-width:1240px){.sp,#tbl th:last-child{display:none}}
 @media(max-width:820px){.top{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){
-#list thead{display:block}
-#list thead tr{display:flex;flex-wrap:wrap;gap:6px;padding:12px;border:0}
-#list thead th{padding:0}
-#list thead button{border:1px solid var(--line);border-radius:22px;padding:0 12px}
-#list thead [aria-sort] button{background:var(--pick);color:#fff}
-#list tr{display:grid;grid-template-columns:minmax(0,1fr) auto;padding:10px 14px;border-top:1px solid var(--line);gap:2px 12px}
-#list td{border:0;padding:0}
-#list td:nth-child(1){display:none}
-#list td:nth-child(2){grid-row:1/3}
-#list td:nth-child(3){grid-column:1;color:var(--dim);font-size:14px}
-#list td:nth-child(4){grid-column:2;grid-row:1}
-#list td:nth-child(5){grid-column:2;grid-row:2;font-size:14px}
-#list td:nth-child(6){grid-column:2;grid-row:3;font-size:14px}
-#list td:nth-child(n+4)::before{content:attr(data-l) " ";color:var(--dim);font-weight:400;font-size:14px}
+#tbl thead{display:block}
+#tbl thead tr{display:flex;flex-wrap:wrap;gap:6px;padding:12px;border:0}
+#tbl thead th{padding:0}
+#tbl thead button{border:1px solid var(--line);border-radius:22px;padding:0 12px}
+#tbl thead [aria-sort] button{background:var(--pick);color:#fff}
+#tbl tr{display:grid;grid-template-columns:minmax(0,1fr) auto;padding:10px 14px;border-top:1px solid var(--line);gap:2px 12px}
+#tbl td{border:0;padding:0}
+#tbl td:nth-child(1){display:none}
+#tbl td:nth-child(2){grid-row:1/3}
+#tbl td:nth-child(3){grid-column:1;color:var(--dim);font-size:14px}
+#tbl td:nth-child(4){grid-column:2;grid-row:1}
+#tbl td:nth-child(5){grid-column:2;grid-row:2;font-size:14px}
+#tbl td:nth-child(6){grid-column:2;grid-row:3;font-size:14px}
+#tbl td:nth-child(n+4)::before{content:attr(data-l) " ";color:var(--dim);font-weight:400;font-size:14px}
 #grp button{padding:0 13px;font-size:15px}label.s{flex:1 1 40%}#count{flex-basis:100%}.step button{flex:1}select{width:100%}
 }
 </style>
@@ -135,7 +135,7 @@ a{color:#a9c8ff}
   <div>
     <h1>에타 추적</h1>
     <p>목록에 있는 캐릭터의 에타 레벨과 경험의 정수를 날짜별로 봅니다. 달력에서 날짜를 고르면 그날의 목록이 나오고, 한 명을 누르면 그래프가 열립니다.</p>
-    <div class="seg" id="grp" role="group" aria-label="명단"><button data-h="list" aria-pressed="true">기존 명단</button><button data-h="notice" aria-pressed="false">공지에서 찾은 명단</button></div>
+    <div class="seg" id="grp" role="group" aria-label="명단"><button data-h="all" aria-pressed="true">전체</button><button data-h="list" aria-pressed="false">기존 명단</button><button data-h="notice" aria-pressed="false">공지 명단</button></div>
     <p id="gnote"></p>
     <dl class="nums" id="nums"></dl>
   </div>
@@ -160,14 +160,14 @@ a{color:#a9c8ff}
     <label class="s">증감 기준<select id="b"><option value="1">1일 전</option><option value="7">7일 전</option><option value="30">30일 전</option></select></label>
   </div>
   <div class="step"><p id="count" role="status">기록을 불러오는 중입니다.</p><button id="pd">‹ 전날</button><button id="nd">다음 날 ›</button><button id="ld">최신</button></div>
-  <table id="list"><thead id="head"><tr><th data-k="no"><button>번호</button></th><th data-k="id"><button>아이디</button></th><th data-k="cc"><button>캐릭터</button></th><th data-k="lv"><button>에타 레벨</button></th><th data-k="es"><button>보유 정수</button></th><th data-k="gain"><button>획득 정수</button></th><th>90일 레벨</th></tr></thead><tbody id="rows"></tbody></table>
+  <table id="tbl"><thead id="head"><tr><th data-k="no"><button>번호</button></th><th data-k="id"><button>아이디</button></th><th data-k="cc"><button>캐릭터</button></th><th data-k="lv"><button>에타 레벨</button></th><th data-k="es"><button>보유 정수</button></th><th data-k="gain"><button>획득 정수</button></th><th>90일 레벨</th></tr></thead><tbody id="rows"></tbody></table>
   </div>
 </div></main>
 
 <footer class="band"><ul>
   <li>테일즈위버 홈페이지에 공개된 에타 랭킹을 날짜별로 모은 기록입니다. 2026-08-11까지는 하이아칸만 있습니다. 넥슨과 관련 없는 개인 페이지입니다.</li>
   <li>기존 명단은 커뮤니티 글에서 가져온 목록입니다. 여기 있다고 해서 제재를 받았다는 뜻은 아닙니다.</li>
-  <li>공지에서 찾은 명단은 <a href="https://tales.nexon.com/News/Notice/150704">넥슨 공지</a>의 가려진 이름을 랭킹의 이름과 레벨 변화에 맞춰 추정한 것이라, 다른 사람일 수 있습니다.</li>
+  <li>공지 명단은 <a href="https://tales.nexon.com/News/Notice/150704">넥슨 공지</a>의 가려진 이름을 랭킹의 이름과 레벨 변화에 맞춰 추정한 것이라, 다른 사람일 수 있습니다.</li>
   <li>아이디를 바꾼 캐릭터는 <a href="https://tales.nexon.com/Customer/CharacterNameHistory">넥슨 캐릭터명 변경 조회</a>로 확인된 것만 이전 기록과 이어서 보입니다.</li>
   <li>랭킹에 없는 이유는 캐릭터 삭제, 아이디 변경 등 여러 가지일 수 있어 이 기록만으로는 알 수 없습니다.</li>
   <li>획득 정수는 레벨업에 쓴 정수까지 더한 값의 전날 대비 증가분입니다. 처음 랭킹에 나온 날은 세지 않습니다.</li>
@@ -214,21 +214,22 @@ function list(){
   v.sort((a,b)=>{let d=0;
     if(num){const x=val(a),y=val(b);if(x==null||y==null)d=(x==null)-(y==null);else d=(x-y)*st.o}
     else if(txt)d=txt(a).localeCompare(txt(b),'ko')*st.o;
-    else return(a.p.num-b.p.num)*st.o;
+    else return(a.p.no-b.p.no)*st.o;
     return d||a.p.no-b.p.no});
   for(const h of $('head').querySelectorAll('[data-k]'))h.dataset.k===st.s?h.setAttribute('aria-sort',st.o>0?'ascending':'descending'):h.removeAttribute('aria-sort');
-  const away=q&&!v.length?A.filter(p=>p.grp!==st.grp&&p.all.includes(q)).length:0;
-  $('count').textContent=away?`이 명단에는 없고, ${GN[1-st.grp]}에 ${away}명 있습니다.`:v.length?`${n(v.length)}명 · ${D[S]} 랭킹 기준${last?' (최신)':''}`:'조건에 맞는 캐릭터가 없습니다. 검색어나 보기를 바꿔 보세요.';
-  $('list').hidden=!v.length;
+  const away=q&&!v.length&&st.grp?A.filter(p=>!inG(p,st.grp)&&p.all.includes(q)).length:0;
+  $('count').textContent=away?`이 명단에는 없고, ${GN[3-st.grp]}에 ${away}명 있습니다.`:v.length?`${n(v.length)}명 · ${D[S]} 랭킹 기준${last?' (최신)':''}`:'조건에 맞는 캐릭터가 없습니다. 검색어나 보기를 바꿔 보세요.';
+  $('tbl').hidden=!v.length;
   $('rows').innerHTML=v.map(({p,c,nm})=>{
     const old=p.names.filter(([i,x])=>i<=S&&x!==nm).map(x=>x[1]),sub=[];
+    if(!st.grp&&p.grp)sub.push('공지 명단');
     if(c&&nm!==p.name)sub.push('지금 아이디 '+p.name);
     if(c&&old.length)sub.push('이전 아이디 '+old.join(', '));
     if(p.list!==p.name&&!p.names.some(x=>x[1]===p.list))sub.push('목록 이름 '+p.list);
     const tr=p.start==null?'<tr class="none">':`<tr data-no="${p.no}" class="${c?.on?'':'off'}">`,id=p.start==null?`<b>${esc(nm)}</b>`:`<button class="id">${esc(nm)}</button>`;
     if(!c)sub.push(p.start==null?'랭킹에 나온 기록이 없음':D[p.start]+'에 처음 랭킹에 나옴');
     else if(!c.on)sub.push(S>p.end?D[p.end]+' 이후 랭킹에 없음':`이날 랭킹에 없음 (마지막 기록 ${D[c.i]})`);
-    const head=`${tr}<td>${p.num}</td><td>${id}${sub.map(s=>`<span class="sub">${esc(s)}</span>`).join('')}</td><td>${esc(p.cc??'')}${!p.sv||p.sv==='하이아칸'?'':`<span class="sub">${esc(p.sv)}</span>`}</td>`;
+    const head=`${tr}<td>${p.no}</td><td>${id}${sub.map(s=>`<span class="sub">${esc(s)}</span>`).join('')}</td><td>${esc(p.cc??'')}${!p.sv||p.sv==='하이아칸'?'':`<span class="sub">${esc(p.sv)}</span>`}</td>`;
     if(!c)return head+'<td></td><td></td><td></td><td class="sp"></td></tr>';
     const dl=c.dl?`<span class="d ${c.dl<0?'dn':''}">${c.dl>0?'▲':'▼'}${Math.abs(c.dl)}</span>`:'';
     return`${head}<td data-l="레벨"><span class="lv">${c.lv}</span>${dl}</td><td class="es" data-l="보유">${n(c.es)}</td><td data-l="획득" class="${c.gain<0?'neg':''}">${c.gain==null?'-':sg(c.gain)}</td><td class="sp">${spark(p)}</td></tr>`}).join('')}
@@ -288,17 +289,17 @@ function show(p){
   $('who').textContent=[p.cc,p.sv,p.on?`지금 서버 ${n(p.rank)}위`:`${D[p.end]} 이후 랭킹에 없음`,p.list!==p.name&&!p.names.some(x=>x[1]===p.list)?'목록 이름 '+p.list:''].filter(Boolean).join(' · ');
   $('path').hidden=p.names.length<2;$('path').innerHTML=p.names.map(([i,x],k)=>`<li><b>${esc(x)}</b>${k?` <small>${D[i]}부터</small>`:''}</li>`).join('');
   if(!$('dlg').open)$('dlg').showModal();$('dlg').scrollTop=0;draw()}
-const GN=['기존 명단','공지에서 찾은 명단'],GH=['list','notice'];
+const GN=['전체','기존 명단','공지 명단'],GH=['all','list','notice'],inG=(p,g)=>!g||p.grp===g-1;
 function group(g){
-  st.grp=g;P=A.filter(p=>p.grp===g);day=D.map(()=>({on:0,gain:0,up:0,dn:0,ren:0}));
+  st.grp=g;P=A.filter(p=>inG(p,g));day=D.map(()=>({on:0,gain:0,up:0,dn:0,ren:0}));
   for(const p of P){let l=null;p.lv?.forEach((v,j)=>{if(v==null)return;const d=day[p.start+j];d.on++;if(p.g[j]>0)d.gain+=p.g[j];if(l!=null&&v>l)d.up++;if(l!=null&&v<l)d.dn++;l=v});for(const[i]of p.names.slice(1))day[i].ren++}
-  [...$('grp').children].forEach((e,k)=>{e.setAttribute('aria-pressed',k===g);e.innerHTML=`${GN[k]} <b>${A.filter(p=>p.grp===k).length}</b>`});
-  $('gnote').textContent=g?'공지의 가려진 이름을 랭킹 기록과 맞춰 찾은 추정 명단입니다.':'커뮤니티 글에서 가져온 명단입니다.';
+  [...$('grp').children].forEach((e,k)=>{e.setAttribute('aria-pressed',k===g);e.innerHTML=`${GN[k]} <b>${A.filter(p=>inG(p,k)).length}</b>`});
+  $('gnote').textContent=['기존 명단과 공지 명단을 함께 봅니다. 눌러서 한쪽만 볼 수 있습니다.','커뮤니티 글에서 가져온 명단입니다.','공지의 가려진 이름을 랭킹 기록과 맞춰 찾은 추정 명단입니다.'][g];
   const c=[['추적 대상',P.length],['지금 랭킹에 있음',P.filter(p=>p.on).length],['닉네임을 바꿈',P.filter(p=>p.names.length>1).length]];
   $('nums').innerHTML=c.map(([a,b])=>`<div><dt>${a}</dt><dd>${n(b)}명</dd></div>`).join('');
   pick(S)}
 function route(){
-  const h=location.hash.slice(1),p=A.find(p=>'p-'+p.no===h&&p.start!=null),g=p?p.grp:GH.indexOf(h);
+  const h=location.hash.slice(1),p=A.find(p=>'p-'+p.no===h&&p.start!=null),g=p?(inG(p,st.grp)?st.grp:0):GH.indexOf(h);
   if(g>=0&&g!==st.grp)group(g);
   if(p)show(p);else if($('dlg').open)$('dlg').close()}
 
@@ -335,7 +336,7 @@ async function boot(saved){
     const r=await fetch('data.json',{cache:'no-cache'});if(!r.ok)throw Error(r.status);
     const[m,...p]=await r.json();D=m.days;A=p;A.forEach(prep);D.forEach((d,i)=>ix.set(d,i));
   }catch(e){$('count').textContent='기록을 불러오지 못했습니다. 페이지를 새로고침해 주세요.';return}
-  S=ix.get(st.day)??D.length-1;group(st.grp?1:0);route();
+  S=ix.get(st.day)??D.length-1;group(GN[st.grp]?st.grp:0);route();
   const ro=new ResizeObserver(()=>{total();draw()});ro.observe($('sum'));ro.observe($('c1'));
 }
 const hot=self.claude?.hot;hot?.snapshot?.(()=>({st}));hot?.ready?hot.ready(boot):boot(hot?.data);
