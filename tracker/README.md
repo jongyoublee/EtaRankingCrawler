@@ -20,9 +20,13 @@ Python 3.10 이상만 있으면 되고, 넥슨 홈페이지에는 접속하지 �
 
 ## 공유용 페이지
 
-`page/index.html`은 `page/data.json`을 읽어 표와 그래프로 보여 줍니다. `data.json`은 갱신 때마다 다시 만들어집니다 (`python tracker.py page`로 따로 만들 수도 있음).
-게시한 아티팩트는 저절로 바뀌지 않으므로, 새 `data.json`을 다시 게시해야 갱신됩니다.
-추정 닉변은 넣지 않고 `confirmed.csv`에 있는 것만 이전 기록과 잇습니다.
+주소: https://jongyoublee.github.io/eta-tracker/ (저장소 `jongyoublee/eta-tracker`)
+
+- 새 랭킹을 받을 때마다 `page/data.json`을 다시 만들어 `page/index.html`과 함께 자동으로 올립니다. 실패하면 다음 차례에 다시 시도합니다.
+- `site/`는 그 저장소의 사본이며 올릴 때마다 덮어씁니다. 화면은 `page/index.html`에서 고칩니다. `site/`가 없으면 올리지 않습니다.
+- 다른 PC에서는 `git clone https://github.com/jongyoublee/eta-tracker site`로 다시 연결합니다.
+- 추정 닉변은 넣지 않고 `confirmed.csv`에 있는 것만 이전 기록과 잇습니다.
+- `watchlist.csv`의 `페이지` 열이 `제외`면 싣지 않고, `이름만`이면 기록 없이 이름만 싣습니다.
 
 ## 데이터
 

@@ -311,7 +311,7 @@ addEventListener('hashchange',route);
 async function boot(saved){
   Object.assign(st,saved?.st);for(const k of['q','f','b'])$(k).value=st[k];
   try{
-    const r=await fetch('data.json');if(!r.ok)throw Error(r.status);
+    const r=await fetch('data.json',{cache:'no-cache'});if(!r.ok)throw Error(r.status);
     const[m,...p]=await r.json();D=m.days;P=p;P.forEach(prep);D.forEach((d,i)=>ix.set(d,i));day=D.map(()=>({on:0,gain:0,up:0,dn:0,ren:0}));
     for(const p of P){let l=null;p.lv?.forEach((v,j)=>{if(v==null)return;const d=day[p.start+j];d.on++;if(p.g[j]>0)d.gain+=p.g[j];if(l!=null&&v>l)d.up++;if(l!=null&&v<l)d.dn++;l=v});for(const[i]of p.names.slice(1))day[i].ren++}
   }catch(e){$('count').textContent='기록을 불러오지 못했습니다. 페이지를 새로고침해 주세요.';return}

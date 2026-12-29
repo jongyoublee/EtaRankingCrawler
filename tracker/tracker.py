@@ -12,7 +12,7 @@
 """
 from __future__ import annotations
 
-import csv, gzip, json, os, statistics, sys, urllib.error, urllib.request
+import csv, gzip, hashlib, json, os, shutil, statistics, subprocess, sys, urllib.error, urllib.request
 from bisect import bisect_right
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
@@ -22,6 +22,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 DATA, OUT = ROOT / "data", ROOT / "out"
 WATCH, NOTICE, SURE_FILE = ROOT / "watchlist.csv", ROOT / "notice_150704.csv", ROOT / "confirmed.csv"
+SITE, PUSHED = ROOT / "site", OUT / "pushed.txt"      # 공개 페이지 저장소의 사본 (없으면 올리지 않음)
 FIRST_DAY = date(2026, 4, 14)
 ARCHIVES = [
     "https://raw.githubusercontent.com/jongyoublee/TalesWeaver_Eta_Archive/main/archives/{}.json",
@@ -395,11 +396,11 @@ def report(h: History) -> None:
 def page(h: History) -> None:
     """page/index.html이 읽는 데이터. 공유용이라 추정은 빼고, 직접 확인한 닉변만 이어 붙인다."""
     with WATCH.open(encoding="utf-8-sig", newline="") as f:
-        watch = list(csv.DictReader(f))
+        watch = [w for w in csv.DictReader(f) if w["페이지"] != "제외"]
     people = []
     for no, w in enumerate(watch, 1):
         rec = {"no": no, "list": w["이름"], "name": w["이름"], "cc": None, "sv": None, "names": [], "start": None, "rows": {}}
-        run = h.run_at(w["추적이름"], date.fromisoformat(w["기준일"])) if w["추적이름"] else None
+        run = h.run_at(w["추적이름"], date.fromisoformat(w["기준일"])) if w["추적이름"] and w["페이지"] != "이름만" else None
         if run:
             keys = [run.key]
             while (p := h.sure_back.get(keys[0][2])) and (*keys[0][:2], p) in h.runs:
@@ -476,10 +477,47 @@ def check(h: History) -> None:
             print(f"  신뢰도 {t}: 찾은 수 {real[t]}, 그중 우연으로 볼 수 {luck[t]:.1f} → 실제 닉변일 비율 약 {max(0, 1 - luck[t] / real[t]):.0%}")
 
 
+def page_hash() -> str:
+    return hashlib.sha256(b"".join((ROOT / "page" / n).read_bytes() for n in ("index.html", "data.json"))).hexdigest()
+
+
+def publish() -> None:
+    """page/를 공개 저장소에 올린다. 실패하면 표시를 남기지 않아 다음 차례에 다시 시도한다."""
+    if not (SITE / ".git").exists():
+        return
+    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "never"}     # 창을 띄우고 기다리지 않게
+
+    def git(*args: str) -> str:
+        r = subprocess.run(["git", "-C", str(SITE), *args], stdin=subprocess.DEVNULL, capture_output=True, timeout=120, env=env,
+                           encoding="utf-8", errors="replace", creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        if r.returncode:
+            raise RuntimeError(f"git {args[0]}: {r.stderr.strip()[-300:]}")
+        return r.stdout.strip()
+
+    try:
+        git("fetch", "-q", "origin")
+        git("reset", "-q", "--hard", "origin/main")
+        for n in ("index.html", "data.json"):
+            shutil.copyfile(ROOT / "page" / n, SITE / n)
+        git("add", "index.html", "data.json")
+        if git("status", "--porcelain"):
+            git("commit", "-q", "-m", f"랭킹 {max(DATA.glob('*.json.gz')).name[:10]}")
+            git("push", "-q", "origin", "HEAD:main")
+            print("공개 페이지에 올림")
+        else:
+            print("공개 페이지는 이미 최신")
+        OUT.mkdir(exist_ok=True)
+        PUSHED.write_text(page_hash(), "utf-8")
+    except (RuntimeError, OSError, subprocess.SubprocessError) as e:
+        print(f"[올리기 실패] {e} - 다음 차례에 다시 시도합니다.")
+
+
 def done_today() -> bool:
-    """오늘 랭킹을 이미 받아 페이지 데이터까지 만들었는지. 30분마다 도는 예약 실행이 여기서 바로 끝난다."""
+    """오늘 랭킹을 이미 받아 페이지까지 올렸는지. 30분마다 도는 예약 실행이 여기서 바로 끝난다."""
     got, made = DATA / f"{date.today()}.json.gz", ROOT / "page" / "data.json"
-    return got.exists() and made.exists() and made.stat().st_mtime >= got.stat().st_mtime
+    if not (got.exists() and made.exists() and made.stat().st_mtime >= got.stat().st_mtime):
+        return False
+    return not (SITE / ".git").exists() or (PUSHED.exists() and PUSHED.read_text("utf-8") == page_hash())
 
 
 def main() -> None:
@@ -503,6 +541,7 @@ def main() -> None:
         h = History()
         report(h)
         page(h)
+        publish()
     elif cmd == "report":
         report(History())
     elif cmd == "find" and len(sys.argv) > 2:
