@@ -8,7 +8,7 @@ Python 3.10 이상만 있으면 되고, 넥슨 홈페이지에는 접속하지 �
 | 하고 싶은 것 | 방법 |
 |---|---|
 | 지금 갱신 | `run.bat` 더블클릭 (또는 `python tracker.py update`) |
-| 매일 21:00 자동 갱신 | `powershell -ExecutionPolicy Bypass -File schedule.ps1` (해제는 뒤에 `-Remove`) |
+| 매일 자동 갱신 | `powershell -ExecutionPolicy Bypass -File schedule.ps1` (해제는 뒤에 `-Remove`)<br>08:30부터 10분마다 확인하고, 오늘 랭킹을 받으면 그날은 더 받지 않음 |
 | 아무 닉네임이나 조회 | `python tracker.py find 닉네임` |
 | 판정 정확도 점검 | `python tracker.py check` |
 | 대상 추가 | `watchlist.csv`에 한 줄 추가 |
@@ -20,7 +20,7 @@ Python 3.10 이상만 있으면 되고, 넥슨 홈페이지에는 접속하지 �
 
 ## 공유용 페이지
 
-`page/index.html`은 `page/data.json`을 읽어 표와 그래프로 보여 줍니다. `data.json`은 `update` 때마다 다시 만들어집니다 (`python tracker.py page`로 따로 만들 수도 있음).
+`page/index.html`은 `page/data.json`을 읽어 표와 그래프로 보여 줍니다. `data.json`은 갱신 때마다 다시 만들어집니다 (`python tracker.py page`로 따로 만들 수도 있음).
 게시한 아티팩트는 저절로 바뀌지 않으므로, 새 `data.json`을 다시 게시해야 갱신됩니다.
 추정 닉변은 넣지 않고 `confirmed.csv`에 있는 것만 이전 기록과 잇습니다.
 

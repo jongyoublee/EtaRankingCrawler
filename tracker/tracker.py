@@ -3,6 +3,7 @@
   python tracker.py update        새 데이터를 받고 명단 현황을 갱신
   python tracker.py report        받아 둔 데이터로 현황만 다시 계산
   python tracker.py find 닉네임    아무 닉네임이나 이전/이후 이름 후보 조회
+  python tracker.py auto          예약 실행용. 오늘 랭킹이 들어왔을 때 한 번만 갱신
   python tracker.py page          공유용 페이지 데이터(page/data.json) 만들기
   python tracker.py check         판정 규칙이 우연히 맞을 확률 점검
 
@@ -27,6 +28,7 @@ ARCHIVES = [
     "https://raw.githubusercontent.com/Bad-Factory/TalesWeaver_Eta_Archive/main/archives/{}.json",
 ]
 LIVE = "https://raw.githubusercontent.com/TWHome-Git/TWHomeDB/main/eta_ranking.json"
+LIVE_META = "https://raw.githubusercontent.com/TWHome-Git/TWHomeDB/main/eta_meta.json"   # 날짜만 든 작은 파일
 
 CHARS = ["루시안", "보리스", "막시민", "시벨린", "조슈아", "란지에", "이자크", "밀라", "티치엘", "이스핀", "나야트레이",
          "아나이스", "클로에", "벤야", "이솔렛", "로아미니", "녹턴", "리체", "예프넨"]
@@ -110,9 +112,11 @@ def update() -> list[str]:
         for day, raw in pool.map(get, missing):
             if raw and save(raw, day):
                 added.append(day)
-    raw = fetch(LIVE)
-    if raw and (d := save(raw)):
-        added.append(d)
+    meta = fetch(LIVE_META)
+    if not meta or not (DATA / f"{rank_day(json.loads(meta.decode('utf-8-sig')))}.json.gz").exists():
+        raw = fetch(LIVE)
+        if raw and (d := save(raw)):
+            added.append(d)
     if (p := crawler_output()) and (d := save(p.read_bytes())):
         added.append(d)
     last = max((p.name[:10] for p in DATA.glob("*.json.gz")), default="없음")
@@ -472,18 +476,30 @@ def check(h: History) -> None:
             print(f"  신뢰도 {t}: 찾은 수 {real[t]}, 그중 우연으로 볼 수 {luck[t]:.1f} → 실제 닉변일 비율 약 {max(0, 1 - luck[t] / real[t]):.0%}")
 
 
+def done_today() -> bool:
+    """오늘 랭킹을 이미 받아 페이지 데이터까지 만들었는지. 10분마다 도는 예약 실행이 여기서 바로 끝난다."""
+    got, made = DATA / f"{date.today()}.json.gz", ROOT / "page" / "data.json"
+    return got.exists() and made.exists() and made.stat().st_mtime >= got.stat().st_mtime
+
+
 def main() -> None:
+    cmd = sys.argv[1] if len(sys.argv) > 1 else "update"
+    if cmd == "auto" and done_today():
+        return
     if sys.stdout:
         sys.stdout.reconfigure(encoding="utf-8")
     else:                                               # pythonw로 예약 실행될 때
         OUT.mkdir(exist_ok=True)
         sys.stdout = sys.stderr = (OUT / "마지막실행.log").open("w", encoding="utf-8", buffering=1)
-    cmd = sys.argv[1] if len(sys.argv) > 1 else "update"
-    if cmd == "update":
+    if cmd in ("update", "auto"):
+        added = []
         try:
-            update()
-        except (urllib.error.URLError, TimeoutError) as e:
+            added = update()
+        except (OSError, ValueError) as e:
             print(f"[다운로드 오류] {e} - 받아 둔 데이터로 계산합니다.")
+        if cmd == "auto" and not added and not (DATA / f"{date.today()}.json.gz").exists():
+            print(f"{datetime.now():%H:%M} 오늘 랭킹이 아직 올라오지 않음. 다음 차례에 다시 확인합니다.")
+            return
         h = History()
         report(h)
         page(h)
