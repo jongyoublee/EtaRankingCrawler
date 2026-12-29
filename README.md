@@ -3,6 +3,10 @@
 
 ![EtaRankingCrawler](EtaRankingCrawler_Public.png)
 
+이 저장소는 [Bad-Factory/EtaRankingCrawler](https://github.com/Bad-Factory/EtaRankingCrawler)의 fork입니다. 원본에 [버튼 없이 자동으로 수집하는 기능](#자동-수집과-추적-페이지)과 [닉네임 추적기](tracker/README.md)를 더했습니다.
+
+추적 페이지: https://jongyoublee.github.io/eta-tracker/
+
 ## 사용법
 1. 다운로드: [Releases 페이지](https://github.com/Bad-Factory/EtaRankingCrawler/releases)에서 최신 버전을 다운로드합니다.
    - 설치 프로그램 사용 시 `TWChatOverlay.exe`가 있는 폴더를 선택하면 내부에 `TWChatOverlay (EtaFix)` 폴더가 생성되고, `TWChatOverlay` 폴더 루트에 `TWChatOverlay (EtaFix).lnk` 바로가기가 만들어집니다.
@@ -12,7 +16,7 @@
    - 선택한 경로는 `%LocalApplicationData%\EtaRankingCrawler\settings.json`에 자동 저장되며, 다음 실행 시 자동으로 불러옵니다.
 4. **작업 실행** 버튼을 눌러 크롤링을 시작합니다.
    - 진행률 바, 현재 상태, 누적 건수, 실시간 로그가 UI에 표시됩니다.
-   - 기존 `<TWChatOverlay 폴더>\Cache\remote\EtaRankingService.json`의 `LastUpdate` 기준 1일(`LastUpdate + 1일`)이 지나지 않았으면 크롤링을 자동으로 건너뜁니다.
+   - 기존 `<TWChatOverlay 폴더>\Cache\remote\EtaRankingService.json`의 `LastUpdate` 다음 날 08:30이 되지 않았으면 크롤링을 자동으로 건너뜁니다.
 5. 필요 시 **작업 중지** 버튼을 눌러 수집을 중단합니다.
    - 브라우저 종료와 함께 작업이 중지됩니다.
 6. 수집이 완료되거나 갱신 주기 미도달로 건너뛰면 `<TWChatOverlay 폴더>\Cache\remote\EtaRankingService.json`이 최신 상태로 유지된 채 실행 중인 `TWChatOverlay.exe`를 종료 후 재실행하고 크롤러가 자동 종료됩니다.
@@ -22,13 +26,39 @@
    - 상위 폴더의 `TWChatOverlay.exe` 존재 여부를 우선 확인하고, 없으면 저장된 `TWChatOverlay` 폴더 경로를 정규화해 `<폴더>\Cache\remote\EtaRankingService.json` 출력 경로를 준비합니다.
    - 브라우저 프로필은 `%LocalApplicationData%\EtaRankingCrawler\pw_profile`에 분리·유지하며, 잔존 락 파일(`SingletonLock`, `SingletonCookie`, `SingletonSocket`)을 정리합니다.
 2. **갱신 주기 검사 (`ShouldCrawlAsync`)**
-   - 기존 `EtaRankingService.json`의 `LastUpdate`를 파싱해 `LastUpdate.AddDays(1)` 이전이면 크롤링을 취소(건너뜀)하고 오버레이 재실행·종료 흐름으로 넘어갑니다.
+   - 기존 `EtaRankingService.json`의 `LastUpdate`를 파싱해 그다음 날 08:30 이전이면 크롤링을 취소(건너뜀)하고 오버레이 재실행·종료 흐름으로 넘어갑니다.
 3. **브라우저 실행 및 최적화**
    - Microsoft Playwright의 Chromium(`LaunchPersistentContextAsync`, 실패 시 `LaunchAsync` 폴백)으로 대상 랭킹 페이지에 접속합니다.
    - `RouteAsync`로 `image`, `media`, `font` 리소스를 차단하고, `AddInitScriptAsync` 및 `MutationObserver`로 `.rank_top`, `.eta_top3` 요소를 제거해 파싱 속도와 화면 부담을 줄입니다.
 4. **대량 수집, 캐릭터 분류 및 `Rank` 재부여**
    - 대상 서버(`하이아칸` `sc=7`, `네냐플` `sc=16`)별로 `cc=99`, `pagesize=255` 페이지를 순회하며 `ExtractPageAsync`로 데이터를 수집하고 `(CharacterCode, UserId)` 기준으로 중복을 제거합니다.
+   - 보안 검사 등으로 랭킹 표를 읽지 못하면 저장하지 않고 오류로 끝내, 기존 파일이 빈 데이터로 덮어써지지 않게 합니다.
    - 수집된 항목을 `CharacterCode`별로 그룹화·정렬한 뒤 각 캐릭터 그룹 내 등장 순서대로 `Rank`를 `1`부터 순차 재부여합니다.
 5. **원자적 JSON 저장 및 오버레이 재실행**
    - 수집된 데이터를 `CollectDate`, `LastUpdate`, `Servers` 구조의 JSON(UTF-8 BOM 없음)으로 직렬화하고, 임시 파일(`.tmp`)에 기록한 뒤 `File.Move(..., overwrite: true)`로 원자적으로 덮어씁니다.
    - 기존 `TWChatOverlay.exe` 프로세스가 실행 중이면 종료(`CloseMainWindow` 시도 후 필요 시 트리 강제 종료)한 뒤 재실행하고 크롤러를 종료합니다.
+
+## 자동 수집과 추적 페이지
+
+### 버튼 없이 실행 (`--run`)
+```
+"TWChatOverlay (EtaFix).exe" --run
+```
+- **작업 실행** 버튼을 누른 것과 같은 순서로 바로 시작하고, 끝나면 스스로 닫힙니다.
+- 종료 코드는 성공(갱신 주기 미도달로 건너뛴 경우 포함) `0`, 실패 `1`입니다.
+- 로그는 `%LocalApplicationData%\EtaRankingCrawler\last_run.log`에 남습니다.
+
+### 매일 도는 순서
+1. Windows 작업 스케줄러가 08:40부터 30분마다 `tracker/tracker.py auto`를 실행합니다.
+2. GitHub에 오늘 랭킹이 있으면 받고, 없으면 크롤러를 `--run`으로 실행해 넥슨 홈페이지에서 읽습니다.
+3. 명단의 닉네임과 레벨 변화를 계산해 추적 페이지에 올립니다. 그날은 이후 확인 때 바로 끝납니다.
+
+### 설치
+Windows, [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0), Python 3.10 이상, Git이 필요합니다. 넥슨 로그인은 필요 없습니다.
+```
+dotnet build EtaRankingCrawler_Public.csproj -c Release
+npx playwright@1.49.0 install chromium
+powershell -ExecutionPolicy Bypass -File tracker\schedule.ps1
+```
+- 두 번째 줄은 Node.js가 있어야 합니다. Chromium이 하나도 없는 PC에서는 앱이 알아서 설치하므로 건너뛰어도 되지만, 다른 버전이 이미 있으면 직접 설치해야 합니다.
+- 추적기 사용법, 명단 관리, 페이지 연결 방법은 [tracker/README.md](tracker/README.md)에 있습니다.
