@@ -1,4 +1,5 @@
 # 다시 받거나 다시 만들 수 있는 파일
 data/
 out/
+page/data.json
 __pycache__/

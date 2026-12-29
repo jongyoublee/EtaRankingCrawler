@@ -3,6 +3,7 @@
   python tracker.py update        새 데이터를 받고 명단 현황을 갱신
   python tracker.py report        받아 둔 데이터로 현황만 다시 계산
   python tracker.py find 닉네임    아무 닉네임이나 이전/이후 이름 후보 조회
+  python tracker.py page          공유용 페이지 데이터(page/data.json) 만들기
   python tracker.py check         판정 규칙이 우연히 맞을 확률 점검
 
 랭킹에는 고유 ID가 없다. 그래서 "한 이름이 사라진 직후 같은 서버, 같은 캐릭터에서 레벨과
@@ -281,8 +282,8 @@ class History:
 
 
 def level_cost(lv: int) -> int:
-    """레벨업에 드는 경험의 정수 (실측 근사). 20레벨 단위 승급 비용은 continues()에서 따로 더한다."""
-    return 100 if lv <= 20 else 120 if lv <= 40 else 170 if lv <= 60 else 245 if lv <= 70 else 285 if lv <= 80 else 500
+    """lv에서 다음 레벨로 올리는 데 드는 경험의 정수 (1 → 100 합계 23,000개)."""
+    return 100 if lv <= 20 else 125 if lv <= 40 else 175 if lv <= 60 else 250 if lv <= 70 else 300 if lv <= 80 else 500
 
 
 # ---------------------------------------------------------------- 현황
@@ -387,6 +388,54 @@ def report(h: History) -> None:
     print(f"결과: {target}")
 
 
+def page(h: History) -> None:
+    """page/index.html이 읽는 데이터. 공유용이라 추정은 빼고, 직접 확인한 닉변만 이어 붙인다."""
+    with WATCH.open(encoding="utf-8-sig", newline="") as f:
+        watch = list(csv.DictReader(f))
+    people = []
+    for no, w in enumerate(watch, 1):
+        rec = {"no": no, "list": w["이름"], "name": w["이름"], "cc": None, "sv": None, "names": [], "start": None, "rows": {}}
+        run = h.run_at(w["추적이름"], date.fromisoformat(w["기준일"])) if w["추적이름"] else None
+        if run:
+            keys = [run.key]
+            while (p := h.sure_back.get(keys[0][2])) and (*keys[0][:2], p) in h.runs:
+                keys.insert(0, (*keys[0][:2], p))
+            while (n := h.sure.get(keys[-1][2])) and (*keys[-1][:2], n) in h.runs:
+                keys.append((*keys[-1][:2], n))
+            rec.update(name=keys[-1][2], cc=CHARS[run.key[1]], sv=run.key[0], keys=keys)
+        people.append(rec)
+    want = defaultdict(list)
+    for r in people:
+        for k in r.get("keys", []):
+            want[k].append(r)
+    rank = {}
+    for i, d in enumerate(h.days):
+        doc = json.loads(gzip.decompress((DATA / f"{d}.json.gz").read_bytes()))
+        for server, rows in servers_of(doc).items():
+            for r in rows:
+                for rec in want.get((server, r["CharacterCode"], r["UserId"]), ()):
+                    rec["rows"][i] = (r["Level"], r["Essence"])
+                    if not rec["names"] or rec["names"][-1][1] != r["UserId"]:
+                        rec["names"].append([i, r["UserId"]])
+            if i == h.last:
+                order = sorted(rows, key=lambda r: (-r["Level"], -r["Essence"]))
+                rank.update({(server, r["CharacterCode"], r["UserId"]): n for n, r in enumerate(order, 1)})
+    lines = [json.dumps({"days": [str(d) for d in h.days]}, separators=(",", ":"))]
+    for r in people:
+        rows, keys = r.pop("rows"), r.pop("keys", [])
+        if rows:
+            a, b = min(rows), max(rows)
+            r["start"] = a
+            r["lv"] = [rows[i][0] if i in rows else None for i in range(a, b + 1)]
+            r["es"] = [rows[i][1] if i in rows else None for i in range(a, b + 1)]
+            r["rank"] = rank.get(keys[-1])
+        lines.append(json.dumps(r, ensure_ascii=False, separators=(",", ":")))
+    out = ROOT / "page" / "data.json"
+    out.parent.mkdir(exist_ok=True)
+    out.write_text("[\n" + ",\n".join(lines) + "\n]\n", "utf-8", newline="\n")
+    print(f"{out} ({out.stat().st_size // 1024}KB, {len(people)}명, 기준일 {h.days[h.last]})")
+
+
 def find(h: History, name: str) -> None:
     keys = h.names.get(name)
     if not keys:
@@ -435,11 +484,15 @@ def main() -> None:
             update()
         except (urllib.error.URLError, TimeoutError) as e:
             print(f"[다운로드 오류] {e} - 받아 둔 데이터로 계산합니다.")
-        report(History())
+        h = History()
+        report(h)
+        page(h)
     elif cmd == "report":
         report(History())
     elif cmd == "find" and len(sys.argv) > 2:
         find(History(), sys.argv[2])
+    elif cmd == "page":
+        page(History())
     elif cmd == "check":
         check(History())
     else:

@@ -18,6 +18,12 @@ Python 3.10 이상만 있으면 되고, 넥슨 홈페이지에는 접속하지 �
 - `현황.csv`: 대상별 현재 이름, 상태, 신뢰도, 레벨
 - `변경기록.txt`: 이름이나 상태가 바뀐 날의 기록
 
+## 공유용 페이지
+
+`page/index.html`은 `page/data.json`을 읽어 표와 그래프로 보여 줍니다. `data.json`은 `update` 때마다 다시 만들어집니다 (`python tracker.py page`로 따로 만들 수도 있음).
+게시한 아티팩트는 저절로 바뀌지 않으므로, 새 `data.json`을 다시 게시해야 갱신됩니다.
+추정 닉변은 넣지 않고 `confirmed.csv`에 있는 것만 이전 기록과 잇습니다.
+
 ## 데이터
 
 [아카이브](https://github.com/jongyoublee/TalesWeaver_Eta_Archive)(2026-04-14부터), 원본 아카이브, TWHomeDB, 이 PC에서 크롤러가 긁은 결과를 합쳐 `data/`에 쌓습니다.
