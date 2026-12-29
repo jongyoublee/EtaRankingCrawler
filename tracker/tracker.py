@@ -477,7 +477,7 @@ def check(h: History) -> None:
 
 
 def done_today() -> bool:
-    """오늘 랭킹을 이미 받아 페이지 데이터까지 만들었는지. 10분마다 도는 예약 실행이 여기서 바로 끝난다."""
+    """오늘 랭킹을 이미 받아 페이지 데이터까지 만들었는지. 30분마다 도는 예약 실행이 여기서 바로 끝난다."""
     got, made = DATA / f"{date.today()}.json.gz", ROOT / "page" / "data.json"
     return got.exists() and made.exists() and made.stat().st_mtime >= got.stat().st_mtime
 

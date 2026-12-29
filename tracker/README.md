@@ -8,7 +8,7 @@ Python 3.10 이상만 있으면 되고, 넥슨 홈페이지에는 접속하지 �
 | 하고 싶은 것 | 방법 |
 |---|---|
 | 지금 갱신 | `run.bat` 더블클릭 (또는 `python tracker.py update`) |
-| 매일 자동 갱신 | `powershell -ExecutionPolicy Bypass -File schedule.ps1` (해제는 뒤에 `-Remove`)<br>08:30부터 10분마다 확인하고, 오늘 랭킹을 받으면 그날은 더 받지 않음 |
+| 매일 자동 갱신 | `powershell -ExecutionPolicy Bypass -File schedule.ps1` (해제는 뒤에 `-Remove`)<br>08:40부터 30분마다 확인하고, 오늘 랭킹을 받으면 그날은 더 받지 않음 |
 | 아무 닉네임이나 조회 | `python tracker.py find 닉네임` |
 | 판정 정확도 점검 | `python tracker.py check` |
 | 대상 추가 | `watchlist.csv`에 한 줄 추가 |
