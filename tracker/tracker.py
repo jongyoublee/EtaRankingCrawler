@@ -19,7 +19,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 DATA, OUT = ROOT / "data", ROOT / "out"
-WATCH, NOTICE = ROOT / "watchlist.csv", ROOT / "notice_150704.csv"
+WATCH, NOTICE, SURE_FILE = ROOT / "watchlist.csv", ROOT / "notice_150704.csv", ROOT / "confirmed.csv"
 FIRST_DAY = date(2026, 4, 14)
 ARCHIVES = [
     "https://raw.githubusercontent.com/jongyoublee/TalesWeaver_Eta_Archive/main/archives/{}.json",
@@ -34,6 +34,7 @@ GLITCH_DAYS = 7     # 이 기간 안에 같은 이름이 돌아오면 랭킹 누
 MAX_GAIN = 350      # 하루에 늘 수 있는 경험의 정수 상한 (실측 99.9% = 308)
 BIG_SPEND = 1000    # 레벨업과 함께 정수를 이만큼 한 번에 쓰는 경우가 드물게 있다
 HIGH, MID, LOW = "높음", "중간", "낮음"
+SURE = "확정"                     # confirmed.csv: 넥슨 캐릭터명 변경 조회로 직접 확인한 것
 BY_NOTICE = "공지 대조"           # 수치만으로는 약하지만 새 이름이 공식 제재 공지에 있는 경우
 P_HIGH, P_MID = 0.01, 0.02       # check 명령의 대조 실험으로 정한 값
 
@@ -147,6 +148,8 @@ class History:
                         runs.append(Run(key, i, stat))
         self.last = len(files) - 1
         self.notice = load_notice()
+        self.sure = load_confirmed()
+        self.sure_back = {b: a for a, b in self.sure.items()}
         self.names = defaultdict(list)
         self.arrive, self.leave = defaultdict(list), defaultdict(list)     # (서버, 캐릭터) -> 구간
         per_day = defaultdict(lambda: defaultdict(int))
@@ -238,11 +241,18 @@ class History:
         c = self.before(b)
         return (c[0][1], *self.link(c[0][1], b), len(c)) if c else None
 
+    def confirmed(self, run: Run, forward: bool = True):
+        """직접 확인한 닉변이면 추정하지 않고 그 이름으로 잇는다."""
+        name = (self.sure if forward else self.sure_back).get(run.key[2])
+        runs = self.runs.get((*run.key[:2], name), []) if name else []
+        c = [r for r in runs if (r.i0 > run.i1 if forward else r.i1 < run.i0)]
+        return (c[0] if forward else c[-1], SURE, 0.0, 1) if c else None
+
     def chain(self, run: Run, by_notice: bool = False):
         """run을 기준으로 앞뒤 이름을 잇는다. 신뢰도 '낮음'은 후보로만 남기고 이어 붙이지 않는다."""
         fwd, back, maybe, cur, seen = [], [], None, run, {id(run)}
         while cur.i1 < self.last:
-            n = self.next_name(cur)
+            n = self.confirmed(cur) or self.next_name(cur)
             if n and n[1] == LOW and by_notice and self.days[cur.i1] < SANCTION_DAY and n[0].key[2] in self.notice:
                 n = (n[0], BY_NOTICE, *n[2:])
             if not n or n[1] == LOW or id(n[0]) in seen:
@@ -256,7 +266,7 @@ class History:
             cur = n[0]
             seen.add(id(cur))
         first = run
-        while (p := self.prev_name(first)) and p[1] != LOW and id(p[0]) not in seen:
+        while (p := self.confirmed(first, False) or self.prev_name(first)) and p[1] != LOW and id(p[0]) not in seen:
             back.insert(0, (self.days[first.i0], p[0].key[2], first.key[2], p[1], p[2]))
             first = p[0]
             seen.add(id(first))
@@ -282,6 +292,13 @@ def load_notice() -> dict[str, tuple[int, int]]:
         return {r["이름"]: (int(r["이전레벨"]), int(r["변경레벨"])) for r in csv.DictReader(f)}
 
 
+def load_confirmed() -> dict[str, str]:
+    if not SURE_FILE.exists():
+        return {}
+    with SURE_FILE.open(encoding="utf-8-sig", newline="") as f:
+        return {r["이전이름"]: r["새이름"] for r in csv.DictReader(f)}
+
+
 def steps(links) -> str:
     return " / ".join(f"{d} {a} → {b} ({c})" for d, a, b, c, _ in links)
 
@@ -301,8 +318,8 @@ def build(h: History) -> list[dict]:
             continue
         cur, fwd, back, maybe = h.chain(run, by_notice=w["출처"].startswith("DC"))
         here = cur.i1 == h.last
-        row["상태"] = ("닉변 추정" if fwd else "이름 그대로") if here else ("닉변 후 사라짐" if fwd else "랭킹에서 사라짐")
-        row["신뢰도"] = next((c for c in (BY_NOTICE, MID, HIGH) if any(x[3] == c for x in fwd)), "")
+        row["상태"] = (("닉변 확정" if all(x[3] == SURE for x in fwd) else "닉변 추정") if fwd else "이름 그대로") if here else ("닉변 후 사라짐" if fwd else "랭킹에서 사라짐")
+        row["신뢰도"] = next((c for c in (BY_NOTICE, MID, HIGH, SURE) if any(x[3] == c for x in fwd)), "")
         if maybe:
             row["메모"] = f"{row['메모']} 불확실한 후보: {maybe[0].key[2]}".strip()
         if not here:                    # 이름만 다른 캐릭터로 옮긴 경우
@@ -372,7 +389,9 @@ def find(h: History, name: str) -> None:
         print(f"[{k[0]}] {CHARS[k[1]]} {name}: {h.days[r0.i0]} Lv{r0.s0[0]} ~ {h.days[r1.i1]} Lv{r1.s1[0]} (정수 {r1.s1[1]})"
               + ("" if r1.i1 == h.last else "  *지금은 랭킹에 없음"))
         for title, side, n in (("이전 이름", r0, h.prev_name(r0)), ("다음 이름", r1, h.next_name(r1) if r1.i1 < h.last else None)):
-            if n:
+            if s := h.confirmed(side, title == "다음 이름"):
+                print(f"   {title}: {s[0].key[2]} (확정)")
+            elif n:
                 print(f"   {title} 후보: {n[0].key[2]} (신뢰도 {n[1]}, 우연히 맞을 기대값 {n[2]:.3f}, 후보 {n[3]}명)")
 
 
