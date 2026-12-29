@@ -43,10 +43,13 @@ record CrawlerSettings
 internal static class Program
 {
     [STAThread]
-    private static void Main()
+    private static int Main(string[] args)
     {
         ApplicationConfiguration.Initialize();
-        Application.Run(new MainForm());
+        // --run: "작업 실행" 버튼 없이 바로 시작하고 끝나면 닫는다. 성공 0, 실패 1
+        var form = new MainForm(args.Contains("--run"));
+        Application.Run(form);
+        return form.ExitCode;
     }
 }
 
@@ -138,7 +141,9 @@ internal sealed class MainForm : Form
     private bool _autoStartOnShown;
     private bool _autoStartTriggered;
 
-    public MainForm()
+    public int ExitCode => _shouldExitAfterFinish ? 0 : 1;
+
+    public MainForm(bool run = false)
     {
         TryApplyAppIcon();
 
@@ -150,6 +155,11 @@ internal sealed class MainForm : Form
         {
             SaveSettings(showLog: false);
             RequestStop();
+            if (run)
+            {
+                // 창을 볼 수 없는 자동 실행이므로 로그를 파일로 남긴다
+                try { File.WriteAllText(Path.Combine(Path.GetDirectoryName(SettingsPath)!, "last_run.log"), _txtLog.Text); } catch { }
+            }
         };
 
         var rootLayout = new TableLayoutPanel
@@ -233,9 +243,10 @@ internal sealed class MainForm : Form
 
         Shown += async (_, _) =>
         {
-            if (!_autoStartOnShown || _autoStartTriggered) return;
+            if (!(_autoStartOnShown || run) || _autoStartTriggered) return;
             _autoStartTriggered = true;
             await StartAsync();
+            if (run && !IsDisposed) Close();
         };
 
         _btnBrowse.Click += (_, _) => BrowseOutputDir();
@@ -1072,6 +1083,13 @@ internal sealed class MainForm : Form
                         string.CompareOrdinal(extract.LastUpdate, latestUpdate) > 0)
                     {
                         latestUpdate = extract.LastUpdate;
+                    }
+
+                    // 표가 없는데 "랭킹 정보가 없습니다"도 아니면 보안 검사 등에 막힌 것이므로 저장하지 않는다
+                    if (!extract.IsEmpty && extract.Rows.Count == 0)
+                    {
+                        throw new InvalidOperationException(
+                            $"[{srv.Name}] page {p}: 랭킹을 읽지 못함 (challenge={extract.ChallengeDetected}, title={extract.Title})");
                     }
 
                     if (extract.IsEmpty || extract.Rows.Count == 0)
