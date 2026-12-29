@@ -397,9 +397,11 @@ def page(h: History) -> None:
     """page/index.html이 읽는 데이터. 공유용이라 추정은 빼고, 직접 확인한 닉변만 이어 붙인다."""
     with WATCH.open(encoding="utf-8-sig", newline="") as f:
         watch = [w for w in csv.DictReader(f) if w["페이지"] != "제외"]
-    people = []
+    people, size = [], [0, 0]
     for no, w in enumerate(watch, 1):
-        rec = {"no": no, "list": w["이름"], "name": w["이름"], "cc": None, "sv": None, "names": [], "start": None, "rows": {}}
+        grp = int(w["페이지"] == "공지")                 # 0 = 기존 명단, 1 = 공지에서 찾은 명단
+        size[grp] += 1
+        rec = {"no": no, "grp": grp, "num": size[grp], "list": w["이름"], "name": w["이름"], "cc": None, "sv": None, "names": [], "start": None, "rows": {}}
         run = h.run_at(w["추적이름"], date.fromisoformat(w["기준일"])) if w["추적이름"] and w["페이지"] != "이름만" else None
         if run:
             keys = [run.key]
