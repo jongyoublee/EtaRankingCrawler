@@ -256,7 +256,8 @@ class History:
             if n and n[1] == LOW and by_notice and self.days[cur.i1] < SANCTION_DAY and n[0].key[2] in self.notice:
                 n = (n[0], BY_NOTICE, *n[2:])
             if not n or n[1] == LOW or id(n[0]) in seen:
-                later = [r for r in self.runs[cur.key] if r.i0 > cur.i1]
+                later = [r for r in self.runs[cur.key] if r.i0 > cur.i1
+                         and (r.s0[0] >= cur.s1[0] or cur.key[2] in self.notice)]   # 레벨이 낮아졌으면 새로 만든 캐릭터
                 if later:                       # 같은 이름으로 다시 나타남
                     cur = later[0]
                     continue
@@ -322,13 +323,19 @@ def build(h: History) -> list[dict]:
         row["신뢰도"] = next((c for c in (BY_NOTICE, MID, HIGH, SURE) if any(x[3] == c for x in fwd)), "")
         if maybe:
             row["메모"] = f"{row['메모']} 불확실한 후보: {maybe[0].key[2]}".strip()
-        if not here:                    # 이름만 다른 캐릭터로 옮긴 경우
-            for k in h.names[cur.key[2]]:
-                r = h.runs[k][0]
-                if k != cur.key and k[0] == cur.key[0] and r.i0 > cur.i1:
-                    now = h.chain(r)[0]
-                    row["메모"] = (f"{row['메모']} 같은 이름의 다른 캐릭터({CHARS[k[1]]})가 {h.days[r.i0]} 등장"
-                                 + (f", 현재 이름 {now.key[2]}(추정)" if now.key[2] != cur.key[2] else "")).strip()
+        if not here:
+            note = []
+            same = [r for k in h.names[cur.key[2]] if k[0] == cur.key[0] for r in h.runs[k] if r.i0 > cur.i1]
+            for r in same:              # 삭제 후 재생성했거나 다른 사람이 그 닉을 가져간 경우
+                now = h.chain(r)[0]
+                note.append(f"같은 닉의 다른 캐릭터({CHARS[r.key[1]]} Lv{r.s0[0]})가 {h.days[r.i0]} 등장"
+                            + (f", 현재 이름 {now.key[2]}(추정)" if now.key[2] != cur.key[2] else "") + ". 다른 사람일 수 있음")
+            if any(r.i1 == h.last for r in same):
+                row["상태"] = "같은 닉 재등장"
+            gone_days = (h.days[h.last] - h.days[cur.i1]).days
+            if gone_days > 3 and not any(b.i0 > cur.i1 and b.s0[0] >= cur.s1[0] for b in h.arrive[cur.key[:2]]):
+                note.append(f"이후 Lv{cur.s1[0]} 이상으로 새로 나타난 {CHARS[cur.key[1]]}가 없어 캐릭터 삭제로 추정")
+            row["메모"] = " / ".join(filter(None, [row["메모"], *note]))
         names = {x[1] for x in fwd} | {x[2] for x in fwd} | {run.key[2]}
         hit = next((h.notice[n] for n in names if n in h.notice), None)
         if hit:
