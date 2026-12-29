@@ -4,6 +4,7 @@
   python tracker.py report        받아 둔 데이터로 현황만 다시 계산
   python tracker.py find 닉네임    아무 닉네임이나 이전/이후 이름 후보 조회
   python tracker.py auto          예약 실행용. 오늘 랭킹이 들어왔을 때 한 번만 갱신
+  python tracker.py update --show 넥슨 직접 수집 창을 띄우고, 보안 검사를 사람이 통과할 때까지 기다림
   python tracker.py page          공유용 페이지 데이터(page/data.json) 만들기
   python tracker.py check         판정 규칙이 우연히 맞을 확률 점검
 
@@ -19,9 +20,12 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
+import hidden
+
 ROOT = Path(__file__).resolve().parent
 DATA, OUT = ROOT / "data", ROOT / "out"
 WATCH, NOTICE, SURE_FILE = ROOT / "watchlist.csv", ROOT / "notice_150704.csv", ROOT / "confirmed.csv"
+CRAWL_PY, CRAWL_TRIES = ROOT / ".venv" / "Scripts" / "python.exe", 3      # crawl.py를 돌리는 파이썬
 SITE, PUSHED = ROOT / "site", OUT / "pushed.txt"      # 공개 페이지 저장소의 사본 (없으면 올리지 않음)
 FIRST_DAY = date(2026, 4, 14)
 ARCHIVES = [
@@ -95,8 +99,8 @@ def crawler_output() -> Path | None:
         return None
 
 
-def update() -> list[str]:
-    DATA.mkdir(exist_ok=True)
+def from_github() -> list[str]:
+    """다른 사람이 수집해 올린 랭킹. 있으면 넥슨에 접속할 필요가 없다."""
     added = []
     have = {p.name[:10] for p in DATA.glob("*.json.gz")}
     want = [str(FIRST_DAY + timedelta(i)) for i in range((date.today() - FIRST_DAY).days + 1)]
@@ -118,7 +122,70 @@ def update() -> list[str]:
         raw = fetch(LIVE)
         if raw and (d := save(raw)):
             added.append(d)
+    return added
+
+
+def notify(text: str) -> None:
+    """화면 구석에 알림을 띄운다. 놓친 날의 랭킹은 나중에 다시 받을 수 없어서 사람이 알아야 한다."""
+    ps = ("$n=[Windows.UI.Notifications.ToastNotificationManager,Windows.UI.Notifications,ContentType=WindowsRuntime];"
+          "$x=$n::GetTemplateContent(1);$e=$x.GetElementsByTagName('text');[void]$e.Item(0).AppendChild($x.CreateTextNode('에타 추적'));"
+          "[void]$e.Item(1).AppendChild($x.CreateTextNode($env:ETA_TEXT));$id='{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\WindowsPowerShell\\v1.0\\powershell.exe';"
+          "$n::CreateToastNotifier($id).Show([Windows.UI.Notifications.ToastNotification,Windows.UI.Notifications,ContentType=WindowsRuntime]::new($x))")
+    try:
+        subprocess.run(["powershell", "-NoProfile", "-Command", ps], env={**os.environ, "ETA_TEXT": text}, stdin=subprocess.DEVNULL,
+                       capture_output=True, timeout=30, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except (OSError, subprocess.SubprocessError) as e:
+        print(f"[알림 실패] {e}")
+
+
+def crawl_today(show: bool = False) -> str | None:
+    """GitHub에 오늘 랭킹이 없을 때 넥슨 홈페이지에서 직접 받는다. 하루 3번까지만 시도하고, 막히면 3시간 쉰다."""
+    today, now, state = str(date.today()), datetime.now(), OUT / "crawl.json"
+    if not CRAWL_PY.exists() or (now.hour, now.minute) < (8, 20):
+        return None
+    try:
+        s = json.loads(state.read_text("utf-8"))
+    except (OSError, ValueError):
+        s = {}
+    if s.get("day") != today:
+        s = {"day": today, "tries": 0, "wait": ""}
+    if not show and (s["tries"] >= CRAWL_TRIES or now.isoformat() < s["wait"]):
+        print(f"넥슨 직접 수집은 쉬는 중 (오늘 {s['tries']}번 실패)")
+        return None
+    OUT.mkdir(exist_ok=True)
+    raw = OUT / "crawl_raw.json"
+    raw.unlink(missing_ok=True)
+    cmd = [str(CRAWL_PY), str(ROOT / "crawl.py"), str(raw), today]
+    try:
+        code = subprocess.run([*cmd, "--show"], timeout=480).returncode if show else hidden.run(cmd, 480)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        code = 1
+        print(f"[직접 수집 실패] {e}")
+    log = raw.with_suffix(".log")
+    print("넥슨 직접 수집:", *(log.read_text("utf-8").splitlines()[-3:] if log.exists() else []), sep="\n  ")
+    if code in (2, 4):                                  # 아직 어제 랭킹이거나 인터넷이 끊김. 실패로 세지 않는다
+        return None
+    day = save(raw.read_bytes(), today) if code == 0 else None
+    raw.unlink(missing_ok=True)
+    if not day:
+        s["tries"] += 1
+        s["wait"] = (now + timedelta(hours=3)).isoformat() if code == 3 else ""
+        if code == 3 or s["tries"] == CRAWL_TRIES:
+            notify("오늘 랭킹을 자동으로 받지 못했습니다. 오늘 안에 tracker 폴더의 직접긁기.bat을 실행해 주세요. 지나면 다시 받을 수 없습니다.")
+    state.write_text(json.dumps(s), "utf-8")
+    return day
+
+
+def update(show: bool = False) -> list[str]:
+    DATA.mkdir(exist_ok=True)
+    added = []
+    try:
+        added += from_github()
+    except (OSError, ValueError) as e:
+        print(f"[GitHub 다운로드 오류] {e}")
     if (p := crawler_output()) and (d := save(p.read_bytes())):
+        added.append(d)
+    if not (DATA / f"{date.today()}.json.gz").exists() and (d := crawl_today(show)):
         added.append(d)
     last = max((p.name[:10] for p in DATA.glob("*.json.gz")), default="없음")
     print(f"새로 받은 날짜 {len(added)}개, 최신 데이터 {last}")
@@ -533,7 +600,7 @@ def main() -> None:
     if cmd in ("update", "auto"):
         added = []
         try:
-            added = update()
+            added = update("--show" in sys.argv)
         except (OSError, ValueError) as e:
             print(f"[다운로드 오류] {e} - 받아 둔 데이터로 계산합니다.")
         if cmd == "auto" and not added and not (DATA / f"{date.today()}.json.gz").exists():

@@ -4,3 +4,5 @@ out/
 page/data.json
 site/
 __pycache__/
+.venv/
+.profile/

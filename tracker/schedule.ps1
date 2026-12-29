@@ -10,6 +10,6 @@ if (-not (Test-Path $pythonw)) { throw "pythonw.exe not found: $pythonw" }
 $action   = New-ScheduledTaskAction -Execute $pythonw -Argument 'tracker.py auto' -WorkingDirectory $PSScriptRoot
 $trigger  = New-ScheduledTaskTrigger -Daily -At '08:40'
 $trigger.Repetition = (New-ScheduledTaskTrigger -Once -At '08:40' -RepetitionInterval (New-TimeSpan -Minutes 30) -RepetitionDuration (New-TimeSpan -Hours 15)).Repetition
-$settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 10)
+$settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 15)
 Register-ScheduledTask -TaskName $name -Action $action -Trigger $trigger -Settings $settings -Force | Out-Null
 "Registered: $name (daily 08:40, every 30 min until today's ranking arrives) -> $PSScriptRoot"
